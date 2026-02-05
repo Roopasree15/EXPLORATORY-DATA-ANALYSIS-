@@ -1,0 +1,161 @@
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+
+st.set_page_config(page_title="Studdent Dashboard", layout="wide")
+
+st.markdown("<h1 style='color:#7ED957;'>👨‍👩‍👦 Student Dashboard – Student Analysis</h1>", unsafe_allow_html=True)
+
+uploaded_file = st.file_uploader("Upload Student Dataset (CSV)", type=["csv"])
+
+if uploaded_file:
+
+    df = pd.read_csv(uploaded_file)
+
+    required_cols = ["StudentID", "Marks", "InternetHours", "EntertainmentUsagePct",
+                     "NightUsageHours", "StudyHours", "SleepHours"]
+
+    if not all(col in df.columns for col in required_cols):
+        st.error("❌ Dataset missing required columns.")
+        st.write("Required:", required_cols)
+        st.stop()
+
+    # ----------------------- NOVELTY SCORE -----------------------
+    df["DigitalHabitScore"] = (
+        (df["InternetHours"] * 0.20) +
+        (df["EntertainmentUsagePct"] * 0.10) +
+        (df["NightUsageHours"] * 0.15) +
+        (df["StudyHours"] * 0.40) +
+        (df["SleepHours"] * 0.15)
+    ).round(2)
+
+    df["RiskCategory"] = df["DigitalHabitScore"].apply(
+        lambda x: "⚠️ High Risk" if x < 40 else ("🟡 Moderate" if x < 70 else "🟢 Healthy")
+    )
+
+    st.success("Dataset Loaded Successfully ✔")
+
+    # ------------------------- CHILD SEARCH -------------------------
+    child_id = st.text_input("Enter Student ID to view details:")
+
+    if child_id:
+        child_data = df[df["StudentID"].astype(str) == child_id]
+
+        if child_data.empty:
+            st.error("❌ No student found with this ID.")
+        else:
+            st.subheader("📌 Child Details")
+            st.dataframe(child_data)
+
+            # ------------------- SEPARATE RISK CATEGORY INDICATOR -------------------
+            risk = child_data["RiskCategory"].values[0]
+
+            color = "#00FF00" if "Healthy" in risk else ("#FFD700" if "Moderate" in risk else "#FF0000")
+
+            st.markdown(
+                f"""
+                <div style='padding:20px;border-radius:10px;background:{color};
+                color:black;font-size:24px;text-align:center;'>
+                    <b>Risk Status:</b> {risk}
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
+            st.write("")
+
+            # ------------------- DROPDOWN FOR OTHER CHARTS -------------------
+            chart_option = st.selectbox(
+                "Select a Chart:",
+                [
+                    "Marks Distribution",
+                    "Digital Habit Score Bar",
+                    "Study vs Internet Usage",
+                    "Sleep vs Night Usage",
+                    "Digital Score vs Marks Scatter"
+                ]
+            )
+
+            # ------------------- CHART 1 -------------------
+            if chart_option == "Marks Distribution":
+                fig = px.bar(
+                    child_data,
+                    x="StudentID",
+                    y="Marks",
+                    text="Marks",
+                    color="Marks",
+                    title="Marks Distribution"
+                )
+                fig.update_layout(template="plotly_dark")
+                st.plotly_chart(fig, use_container_width=True)
+
+            # ------------------- CHART 2 -------------------
+            elif chart_option == "Digital Habit Score Bar":
+                fig = px.bar(
+                    child_data,
+                    x="StudentID",
+                    y="DigitalHabitScore",
+                    color="RiskCategory",
+                    text="DigitalHabitScore",
+                    title="Digital Habit Score"
+                )
+                fig.update_layout(template="plotly_dark")
+                st.plotly_chart(fig, use_container_width=True)
+
+            # ------------------- CHART 3 (FIXED) -------------------
+            elif chart_option == "Study vs Internet Usage":
+
+                small_df = pd.DataFrame({
+                    "Category": ["StudyHours", "InternetHours"],
+                    "Hours": [
+                        child_data["StudyHours"].values[0],
+                        child_data["InternetHours"].values[0]
+                    ]
+                })
+
+                fig = px.bar(
+                    small_df,
+                    x="Category",
+                    y="Hours",
+                    title="Study vs Internet Usage"
+                )
+                fig.update_layout(template="plotly_dark")
+                st.plotly_chart(fig, use_container_width=True)
+
+            # ------------------- CHART 4 (FIXED) -------------------
+            elif chart_option == "Sleep vs Night Usage":
+
+                small_df = pd.DataFrame({
+                    "Category": ["SleepHours", "NightUsageHours"],
+                    "Hours": [
+                        child_data["SleepHours"].values[0],
+                        child_data["NightUsageHours"].values[0]
+                    ]
+                })
+
+                fig = px.bar(
+                    small_df,
+                    x="Category",
+                    y="Hours",
+                    title="Sleep vs Night Usage"
+                )
+                fig.update_layout(template="plotly_dark")
+                st.plotly_chart(fig, use_container_width=True)
+
+            # ------------------- CHART 5 -------------------
+            elif chart_option == "Digital Score vs Marks Scatter":
+                fig = px.scatter(
+                    child_data,
+                    x="DigitalHabitScore",
+                    y="Marks",
+                    size="StudyHours",
+                    color="RiskCategory",
+                    title="Digital Score vs Marks"
+                )
+                fig.update_layout(template="plotly_dark")
+                st.plotly_chart(fig, use_container_width=True)
+
+else:
+    st.info("Please upload a dataset.")
+
+
